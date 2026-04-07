@@ -1,0 +1,116 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local state = {invis = false, void = false, spin = false, lay = false, orbit = false}
+
+-- --- GUI ---
+local screenGui = Instance.new("ScreenGui", player.PlayerGui)
+screenGui.ResetOnSpawn = false
+local frame = Instance.new("Frame", screenGui)
+frame.Size = UDim2.new(0, 200, 0, 350)
+frame.Position = UDim2.new(0.1, 0, 0.3, 0)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.Draggable = true
+frame.Active = true
+local layout = Instance.new("UIListLayout", frame)
+
+local function createToggle(text, key)
+    local btn = Instance.new("TextButton", frame)
+    btn.Size = UDim2.new(1, 0, 0, 40)
+    btn.Text = text .. ": OFF"
+    btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.MouseButton1Click:Connect(function()
+        state[key] = not state[key]
+        btn.Text = text .. (state[key] and ": ON" or ": OFF")
+        btn.BackgroundColor3 = state[key] and Color3.fromRGB(0, 200, 100) or Color3.fromRGB(50, 50, 50)
+    end)
+end
+
+createToggle("Invisibility (Old)", "invis")
+createToggle("Voidspam", "void")
+createToggle("Anti-Aim Spin", "spin")
+createToggle("Glitched Lay", "lay")
+createToggle("INSANE ORBIT", "orbit")
+
+local ej = Instance.new("TextButton", frame)
+ej.Size = UDim2.new(1, 0, 0, 40)
+ej.Text = "EJECT"
+ej.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+ej.MouseButton1Click:Connect(function()
+    state.invis = false
+    task.wait(0.1)
+    screenGui:Destroy()
+    script:Destroy()
+end)
+
+-- --- TOIMINNALLISUUS ---
+
+-- 1. NÄKYMÄTTÖMYYS LOOP (Flicker & Local Transparency)
+RunService.Heartbeat:Connect(function()
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    if state.invis then
+        -- Sinulle 0.5 läpinäkyvä
+        for _, v in pairs(char:GetDescendants()) do
+            if v:IsA("BasePart") or v:IsA("Decal") then
+                v.LocalTransparencyModifier = 0.5
+            end
+        end
+        -- Muille näkymätön (Flicker kikka)
+        local oldCF = root.CFrame
+        root.CFrame = oldCF * CFrame.new(0, 10000, 0)
+        RunService.RenderStepped:Wait()
+        root.CFrame = oldCF
+    else
+        -- Palautus normaaliksi
+        for _, v in pairs(char:GetDescendants()) do
+            if v:IsA("BasePart") or v:IsA("Decal") then
+                v.LocalTransparencyModifier = 0
+            end
+        end
+    end
+end)
+
+-- 2. LIIKE- JA ORBIT LOOP
+RunService.RenderStepped:Connect(function()
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChild("Humanoid")
+    if not root or not hum then return end
+
+    -- INSANE ORBIT (Nopea ja lähellä)
+    if state.orbit then
+        local target = nil
+        local dist = math.huge
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                local d = (root.Position - p.Character.HumanoidRootPart.Position).Magnitude
+                if d < dist then dist = d; target = p.Character.HumanoidRootPart end
+            end
+        end
+        if target then
+            local t = tick() * 60 -- ERITTÄIN NOPEA
+            root.CFrame = CFrame.new(target.Position + Vector3.new(math.cos(t)*2, 0, math.sin(t)*2), target.Position)
+        end
+    end
+
+    -- MUUT
+    if state.void then
+        root.CFrame = CFrame.new(math.random(-5000, 5000), 2000, math.random(-5000, 5000))
+    end
+    
+    if state.spin and not state.orbit then
+        root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(80), 0)
+    end
+    
+    if state.lay then
+        hum.PlatformStand = true
+        root.CFrame = root.CFrame * CFrame.Angles(math.rad(90), 0, math.rad(tick()*1000%360))
+    elseif not state.orbit then
+        hum.PlatformStand = false
+    end
+end)
